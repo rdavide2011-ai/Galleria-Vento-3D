@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GalleriaVento 3D — Cabina Aerodinamica</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #050a0f;
+    --panel:    #080e16;
+    --border:   #0d2035;
+    --accent:   #00d4ff;
+    --accent2:  #00ff9d;
+    --warn:     #ff6b35;
+    --text:     #b0cfe0;
+    --text-dim: #3a5a70;
+    --mono:     'Share Tech Mono', monospace;
+    --sans:     'Rajdhani', sans-serif;
+  }
+
+  html, body { width:100%; height:100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+
+  #app { display: flex; width:100%; height:100%; position:relative; }
+
+  #sidebar {
+    width: 300px; min-width: 300px; height: 100%;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 0; overflow-y: auto; z-index: 10;
+    box-shadow: 4px 0 24px #000a;
+  }
+
+  #canvas-wrap { flex: 1; position: relative; overflow: hidden; }
+  #three-canvas { display: block; width:100%!important; height:100%!important; }
+
+  .s-header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #040810 0%, #0a1828 100%);
+  }
+  .s-header h1 {
+    font-family: var(--sans); font-weight: 700; font-size: 18px;
+    letter-spacing: 3px; text-transform: uppercase;
+    color: var(--accent); line-height: 1.2;
+  }
+  .s-header p { font-size:11px; color: var(--text-dim); letter-spacing:1px; margin-top:4px; font-family: var(--mono); }
+
+  .s-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .s-section-title {
+    font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--text-dim); font-family: var(--mono); margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .s-section-title::before {
+    content:''; display:inline-block; width:16px; height:1px; background: var(--accent);
+  }
+
+  #upload-btn {
+    width: 100%; padding: 12px; cursor: pointer;
+    background: transparent; border: 1px solid var(--accent);
+    color: var(--accent); font-family: var(--sans); font-size: 13px;
+    font-weight: 600; letter-spacing: 2px; text-transform: uppercase;
+    transition: all .2s; position:relative; overflow:hidden;
+  }
+  #upload-btn::before {
+    content:''; position:absolute; left:-100%; top:0; width:100%; height:100%;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,.08), transparent);
+    transition: left .4s;
+  }
+  #upload-btn:hover { background: rgba(0,212,255,.06); box-shadow: 0 0 16px rgba(0,212,255,.2); }
+  #upload-btn:hover::before { left:100%; }
+  #file-input { display:none; }
+
+  #file-name {
+    margin-top: 8px; font-family: var(--mono); font-size: 11px;
+    color: var(--text-dim); word-break: break-all; min-height:16px;
+  }
+  #file-name.loaded { color: var(--accent2); }
+
+  .control-row { margin-bottom: 16px; }
+  .control-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 6px;
+    font-size: 12px; letter-spacing: 1px; color: var(--text);
+    font-family: var(--sans);
+  }
+  .control-label span { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+  .control-label span.accent2 { color: var(--accent2); }
+
+  input[type=range] {
+    -webkit-appearance:none; appearance:none;
+    width:100%; height:3px; border-radius:2px;
+    background: var(--border); outline:none; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+    background: var(--accent); border: 2px solid var(--bg); cursor:pointer;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  input[type=range].green::-webkit-slider-thumb {
+    background: var(--accent2); box-shadow: 0 0 8px var(--accent2);
+  }
+  input[type=range]:focus::-webkit-slider-thumb { box-shadow: 0 0 14px var(--accent); }
+
+  select {
+    width:100%; padding: 8px 10px; border-radius: 2px;
+    background: #0a1624; border: 1px solid var(--border);
+    color: var(--text); font-family: var(--sans); font-size: 13px;
+    outline: none; cursor: pointer; transition: border-color .2s;
+  }
+  select:focus, select:hover { border-color: var(--accent); }
+  select option { background: #0a1624; }
+
+  .data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .data-card {
+    background: #060d17; border: 1px solid var(--border); padding: 12px 10px;
+    border-radius: 2px; position: relative; overflow: hidden;
+  }
+  .data-card::after {
+    content:''; position:absolute; bottom:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: .4;
+  }
+  .data-card.full { grid-column: 1/-1; }
+  .data-card.warn::after { background: linear-gradient(90deg, transparent, var(--warn), transparent); }
+
+  .data-label { font-size:9px; letter-spacing:2px; text-transform:uppercase; color: var(--text-dim); font-family: var(--mono); }
+  .data-value { font-family: var(--mono); font-size:20px; color: var(--accent); margin-top:4px; line-height:1; }
+  .data-value.warn { color: var(--warn); }
+  .data-unit { font-size:10px; color: var(--text-dim); }
+
+  .status-bar {
+    display: flex; align-items: center; gap: 8px; padding: 10px 20px;
+    font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+  }
+  .led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-dim); flex-shrink: 0;
+    transition: background .3s, box-shadow .3s;
+  }
+  .led.active { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+  .led.warn    { background: var(--warn);   box-shadow: 0 0 8px var(--warn); }
+
+  .btn-row { display:flex; gap:8px; }
+  .btn-sm {
+    flex:1; padding:8px; font-family: var(--sans); font-size:11px; font-weight:600;
+    letter-spacing:2px; text-transform:uppercase; cursor:pointer;
+    border-radius:2px; transition: all .2s;
+    border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+  }
+  .btn-sm:hover { border-color: var(--accent2); color: var(--accent2); }
+  .btn-sm.active { border-color: var(--accent2); color: var(--accent2); background: rgba(0,255,157,.06); }
+  .btn-sm.danger:hover { border-color: var(--warn); color: var(--warn); }
+
+  /* Reset rotation button */
+  .btn-reset-rot {
+    width:100%; padding:7px; font-family: var(--sans); font-size:10px; font-weight:600;
+    letter-spacing:2px; text-transform:uppercase; cursor:pointer;
+    border-radius:2px; transition: all .2s; margin-top:6px;
+    border: 1px solid var(--border); background: transparent; color: var(--text-dim);
+  }
+  .btn-reset-rot:hover { border-color: var(--accent); color: var(--accent); }
+
+  #overlay {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; pointer-events:none;
+    z-index: 5;
+  }
+  #overlay-msg {
+    font-family: var(--mono); font-size:13px; color: var(--text-dim);
+    letter-spacing:2px; text-align:center; line-height:1.8;
+    background: rgba(5,10,15,.7); padding:24px 32px; border:1px solid var(--border);
+  }
+
+  .corner { position:absolute; width:14px; height:14px; }
+  .corner.tl { top:12px; left:12px; border-top:1px solid var(--accent); border-left:1px solid var(--accent); }
+  .corner.tr { top:12px; right:12px; border-top:1px solid var(--accent); border-right:1px solid var(--accent); }
+  .corner.bl { bottom:12px; left:12px; border-bottom:1px solid var(--accent); border-left:1px solid var(--accent); }
+  .corner.br { bottom:12px; right:12px; border-bottom:1px solid var(--accent); border-right:1px solid var(--accent); }
+
+  #info-bar {
+    position: absolute; bottom: 12px; left: 50%; transform:translateX(-50%);
+    font-family: var(--mono); font-size: 10px; color: var(--text-dim);
+    letter-spacing: 1px; pointer-events:none; z-index:5;
+    background: rgba(5,10,15,.6); padding: 4px 12px; border:1px solid var(--border);
+  }
+
+  #sidebar::-webkit-scrollbar { width:4px; }
+  #sidebar::-webkit-scrollbar-track { background: var(--bg); }
+  #sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius:2px; }
+
+  /* Rotation axis indicator */
+  .axis-indicator {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin-right: 6px; vertical-align: middle;
+  }
+  .axis-x { background: #ff4466; box-shadow: 0 0 6px #ff4466; }
+  .axis-y { background: #44ff88; box-shadow: 0 0 6px #44ff88; }
+  .axis-z { background: #4488ff; box-shadow: 0 0 6px #4488ff; }
+
+  input[type=range].axis-x-range::-webkit-slider-thumb { background: #ff4466; box-shadow: 0 0 8px #ff4466; }
+  input[type=range].axis-y-range::-webkit-slider-thumb { background: #44ff88; box-shadow: 0 0 8px #44ff88; }
+  input[type=range].axis-z-range::-webkit-slider-thumb { background: #4488ff; box-shadow: 0 0 8px #4488ff; }
+
+  .control-label span.rx { color: #ff4466; }
+  .control-label span.ry { color: #44ff88; }
+  .control-label span.rz { color: #4488ff; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══════════════════════════════ SIDEBAR ═══════════════════════════════ -->
+  <aside id="sidebar">
+
+    <div class="s-header">
+      <h1>GALLERIA<br>VENTO 3D</h1>
+      <p>// CABINA AERODINAMICA VIRTUALE</p>
+    </div>
+
+    <div class="status-bar">
+      <div class="led" id="sim-led"></div>
+      <span id="sim-status">ATTESA MODELLO STL</span>
+    </div>
+
+    <!-- caricamento STL -->
+    <div class="s-section">
+      <div class="s-section-title">Modello</div>
+      <button class="control-row" id="upload-btn" onclick="document.getElementById('file-input').click()">
+        ▲ CARICA FILE .STL
+      </button>
+      <input type="file" id="file-input" accept=".stl"/>
+      <div id="file-name">nessun file selezionato</div>
+    </div>
+
+    <!-- ── NUOVA SEZIONE: Orientamento Modello ── -->
+    <div class="s-section">
+      <div class="s-section-title">Orientamento Modello</div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span><span class="axis-indicator axis-x"></span>Rotazione X</span>
+          <span class="rx" id="lbl-rx">0°</span>
+        </div>
+        <input type="range" id="sl-rx" class="axis-x-range" min="0" max="360" value="0" step="1"/>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span><span class="axis-indicator axis-y"></span>Rotazione Y</span>
+          <span class="ry" id="lbl-ry">0°</span>
+        </div>
+        <input type="range" id="sl-ry" class="axis-y-range" min="0" max="360" value="0" step="1"/>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">
+          <span><span class="axis-indicator axis-z"></span>Rotazione Z</span>
+          <span class="rz" id="lbl-rz">0°</span>
+        </div>
+        <input type="range" id="sl-rz" class="axis-z-range" min="0" max="360" value="0" step="1"/>
+      </div>
+
+      <button class="btn-reset-rot" onclick="resetRotation()">↺ AZZERA ROTAZIONE</button>
+    </div>
+
+    <!-- controlli vento -->
+    <div class="s-section">
+      <div class="s-section-title">Parametri Vento</div>
+
+      <div class="control-row">
+        <div class="control-label">Velocità Vento <span id="lbl-speed">20</span></div>
+        <input type="range" id="sl-speed" min="1" max="100" value="20"/>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">Densità Flusso <span id="lbl-density">800</span></div>
+        <input type="range" id="sl-density" min="100" max="3000" value="800" step="50"/>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label">Turbolenza <span id="lbl-turb">0.15</span></div>
+        <input type="range" id="sl-turb" min="0" max="100" value="15"/>
+      </div>
+    </div>
+
+    <!-- modalità visualizzazione -->
+    <div class="s-section">
+      <div class="s-section-title">Modalità Visualizzazione</div>
+      <div class="control-row">
+        <select id="sel-mode">
+          <option value="particles">Particelle (velocità)</option>
+          <option value="streamlines">Linee di Flusso</option>
+          <option value="pressure">Mappa Pressione</option>
+          <option value="smoke">Flusso Continuo (Fumo Aerodinamico)</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="btn-sm active" id="btn-wind" onclick="toggleWind()">⏵ VENTO</button>
+        <button class="btn-sm danger" onclick="resetScene()">↺ RESET</button>
+      </div>
+    </div>
+
+    <!-- dati prestazioni -->
+    <div class="s-section">
+      <div class="s-section-title">Dati Prestazioni</div>
+      <div class="data-grid">
+        <div class="data-card">
+          <div class="data-label">Velocità</div>
+          <div class="data-value" id="dv-speed">0.0</div>
+          <div class="data-unit">m/s</div>
+        </div>
+        <div class="data-card">
+          <div class="data-label">Cd Stimato</div>
+          <div class="data-value" id="dv-cd">—</div>
+          <div class="data-unit">adim.</div>
+        </div>
+        <div class="data-card full warn">
+          <div class="data-label">Forza Resistenza</div>
+          <div class="data-value warn" id="dv-drag">—</div>
+          <div class="data-unit">Newton (ρ=1.225 kg/m³)</div>
+        </div>
+        <div class="data-card">
+          <div class="data-label">Sup. Frontale</div>
+          <div class="data-value" id="dv-area">—</div>
+          <div class="data-unit">m²</div>
+        </div>
+        <div class="data-card">
+          <div class="data-label">Particelle</div>
+          <div class="data-value" id="dv-parts">0</div>
+          <div class="data-unit">attive</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="s-section" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);line-height:1.7;">
+      ℹ Drag stimate con modello Cd×A.<br>
+      Collisioni via raycasting Three.js BVH.<br>
+      Rotazione modello: slider asse X/Y/Z.<br>
+      Ctrl+rotazione = orbit · scroll = zoom.
+    </div>
+
+  </aside>
+
+  <!-- ═══════════════════════════════ 3D CANVAS ════════════════════════════ -->
+  <div id="canvas-wrap">
+    <canvas id="three-canvas"></canvas>
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <div id="overlay">
+      <div id="overlay-msg">
+        GALLERIA VENTO VIRTUALE<br>
+        ──────────────────────<br>
+        Carica un file .STL dal pannello<br>
+        per avviare la simulazione
+      </div>
+    </div>
+
+    <div id="info-bar">ROTATE: drag  |  ZOOM: scroll  |  PAN: right-drag</div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════════════════
+   GALLERIA DEL VENTO 3D — v2
+   Nuove funzionalità:
+   - Controlli rotazione STL su 3 assi (X/Y/Z) via slider
+   - Modalità "Flusso Continuo (Fumo Aerodinamico)" con scie semi-trasparenti
+   - Collisioni aggiornate rispetto alla rotazione corrente della mesh
+═══════════════════════════════════════════════════════════════════════════ */
+
+let scene, renderer, camera, controls;
+let stlMesh = null;
+let stlBVH  = null;
+let stlBox  = null;
+let frontalArea = 0;
+
+let particleSystem = null;
+let particlePositions, particleVelocities, particleColors, particleLife;
+let particleCount = 800;
+let windActive = true;
+let windSpeed = 20;
+let turbulence = 0.15;
+let vizMode = 'particles';
+
+// Rotazione modello (gradi → radiani applicati al mesh)
+let rotX = 0, rotY = 0, rotZ = 0;
+
+let raycaster;
+let animId;
+let pGeo, pMat;
+
+// Streamlines
+let streamLines = null;
+let frameCount  = 0;
+
+// Smoke / scie (modalità fumo)
+// Ogni "filo" ha N_SEG segmenti di storia delle posizioni
+const SMOKE_STREAMS   = 180;  // numero di filamenti di fumo
+const SMOKE_SEG       = 28;   // segmenti per filamento (storia)
+let smokeSystem       = null; // LineSegments
+let smokePositions    = null; // Float32Array
+let smokeColors       = null;
+let smokeHeads        = null; // posizione testa di ogni filamento
+let smokeVelocities   = null;
+let smokeHistory      = null; // ring buffer per ogni stream: Float32Array[SMOKE_STREAMS][SMOKE_SEG*3]
+let smokeHistoryIdx   = null; // indice corrente nel ring buffer
+let smokeActive       = false;
+
+const TUNNEL_W = 10, TUNNEL_H = 6, TUNNEL_D = 16;
+
+// ── Init Three.js ─────────────────────────────────────────────────────────
+function initThree() {
+  const canvas = document.getElementById('three-canvas');
+  const wrap   = document.getElementById('canvas-wrap');
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+  renderer.setClearColor(0x050a0f);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x050a0f, 0.025);
+
+  camera = new THREE.PerspectiveCamera(50, wrap.clientWidth / wrap.clientHeight, 0.01, 200);
+  camera.position.set(12, 7, 14);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.minDistance   = 2;
+  controls.maxDistance   = 60;
+  controls.target.set(0, 0, 0);
+  controls.update();
+
+  raycaster = new THREE.Raycaster();
+  window.addEventListener('resize', onResize);
+}
+
+function onResize() {
+  const wrap = document.getElementById('canvas-wrap');
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+// ── Cabina ────────────────────────────────────────────────────────────────
+function buildTunnel() {
+  const boxGeo = new THREE.BoxGeometry(TUNNEL_W, TUNNEL_H, TUNNEL_D);
+  scene.add(new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({
+    color: 0x003050, transparent: true, opacity: 0.06,
+    side: THREE.BackSide, depthWrite: false
+  })));
+  const wireBox = new THREE.LineSegments(
+    new THREE.EdgesGeometry(boxGeo),
+    new THREE.LineBasicMaterial({ color: 0x003a5c, transparent: true, opacity: 0.4 })
+  );
+  scene.add(wireBox);
+
+  const grid = new THREE.GridHelper(TUNNEL_W, 20, 0x001828, 0x001828);
+  grid.position.y = -TUNNEL_H / 2 + 0.01;
+  scene.add(grid);
+
+  const gridLeft = new THREE.GridHelper(TUNNEL_H, 12, 0x002035, 0x001020);
+  gridLeft.rotation.z = Math.PI / 2;
+  gridLeft.position.x = -TUNNEL_W / 2 + 0.01;
+  scene.add(gridLeft);
+
+  buildWindArrows();
+
+  scene.add(new THREE.AmbientLight(0x0a1828, 1.2));
+  const dirLight = new THREE.DirectionalLight(0x60c8ff, 1.8);
+  dirLight.position.set(8, 10, 6);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  scene.add(dirLight);
+  const rimLight = new THREE.DirectionalLight(0x00ffaa, 0.5);
+  rimLight.position.set(-6, 2, -8);
+  scene.add(rimLight);
+  const fillLight = new THREE.PointLight(0x003860, 1.5, 20);
+  fillLight.position.set(0, 3, 0);
+  scene.add(fillLight);
+}
+
+function buildWindArrows() {
+  const arrowMat = new THREE.LineBasicMaterial({ color: 0x004d70, transparent: true, opacity: 0.5 });
+  const rows = 5, cols = 4;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const y = -TUNNEL_H / 2 + 0.8 + r * (TUNNEL_H - 1.6) / (rows - 1);
+      const z = -TUNNEL_D / 2 + 0.6 + c * (TUNNEL_D - 1.2) / (cols - 1);
+      const pts = [
+        new THREE.Vector3(-TUNNEL_W / 2 + 0.05, y, z),
+        new THREE.Vector3(-TUNNEL_W / 2 + 0.8,  y, z)
+      ];
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), arrowMat));
+    }
+  }
+}
+
+// ── Caricamento STL ────────────────────────────────────────────────────────
+function loadSTL(buffer) {
+  if (stlMesh) {
+    scene.remove(stlMesh); stlMesh.geometry.dispose(); stlMesh.material.dispose(); stlMesh = null;
+  }
+  if (stlBVH) {
+    scene.remove(stlBVH);  stlBVH.geometry.dispose();  stlBVH.material.dispose();  stlBVH  = null;
+  }
+
+  const loader   = new THREE.STLLoader();
+  const geometry = loader.parse(buffer);
+  geometry.computeVertexNormals();
+
+  geometry.computeBoundingBox();
+  const center = new THREE.Vector3();
+  geometry.boundingBox.getCenter(center);
+  geometry.translate(-center.x, -center.y, -center.z);
+
+  geometry.computeBoundingBox();
+  const size   = new THREE.Vector3();
+  geometry.boundingBox.getSize(size);
+  const maxDim    = Math.max(size.x, size.y, size.z);
+  const targetSize = Math.min(TUNNEL_W, TUNNEL_H, TUNNEL_D) * 0.65;
+  const scale     = targetSize / maxDim;
+  geometry.scale(scale, scale, scale);
+  geometry.computeBoundingBox();
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x1a4a6a,
+    metalness: 0.7,
+    roughness: 0.25,
+    emissive: 0x001828,
+    emissiveIntensity: 0.4,
+  });
+
+  stlMesh = new THREE.Mesh(geometry, mat);
+  stlMesh.castShadow    = true;
+  stlMesh.receiveShadow = true;
+  // Applica rotazione corrente degli slider
+  stlMesh.rotation.set(
+    THREE.MathUtils.degToRad(rotX),
+    THREE.MathUtils.degToRad(rotY),
+    THREE.MathUtils.degToRad(rotZ)
+  );
+  scene.add(stlMesh);
+
+  // BVH mesh (invisibile, per raycasting)
+  stlBVH = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  stlBVH.rotation.set(
+    THREE.MathUtils.degToRad(rotX),
+    THREE.MathUtils.degToRad(rotY),
+    THREE.MathUtils.degToRad(rotZ)
+  );
+  stlBVH.visible = false;
+  scene.add(stlBVH);
+
+  updateBoundingBox();
+  updateAeroData();
+  updateParticleSystem();
+  setStatus('active', `MODELLO CARICATO — ${geometry.attributes.position.count / 3 | 0} FACCE`);
+  document.getElementById('overlay').style.display = 'none';
+}
+
+// Ricalcola bounding box tenendo conto della rotazione attuale
+function updateBoundingBox() {
+  if (!stlMesh) return;
+  stlMesh.updateMatrixWorld(true);
+  stlBox = new THREE.Box3().setFromObject(stlMesh);
+  const objSize = new THREE.Vector3();
+  stlBox.getSize(objSize);
+  frontalArea = objSize.y * objSize.z * 0.7;
+}
+
+// ── Rotazione modello (slider) ─────────────────────────────────────────────
+function applyRotation() {
+  if (stlMesh) {
+    stlMesh.rotation.set(
+      THREE.MathUtils.degToRad(rotX),
+      THREE.MathUtils.degToRad(rotY),
+      THREE.MathUtils.degToRad(rotZ)
+    );
+    stlMesh.updateMatrixWorld(true);
+  }
+  if (stlBVH) {
+    stlBVH.rotation.set(
+      THREE.MathUtils.degToRad(rotX),
+      THREE.MathUtils.degToRad(rotY),
+      THREE.MathUtils.degToRad(rotZ)
+    );
+    stlBVH.updateMatrixWorld(true);
+  }
+  updateBoundingBox();
+  updateAeroData();
+  // Resetta le particelle di fumo quando si ruota (per evitare artefatti)
+  if (vizMode === 'smoke') initSmokeStreams();
+}
+
+function resetRotation() {
+  rotX = 0; rotY = 0; rotZ = 0;
+  document.getElementById('sl-rx').value = 0;
+  document.getElementById('sl-ry').value = 0;
+  document.getElementById('sl-rz').value = 0;
+  document.getElementById('lbl-rx').textContent = '0°';
+  document.getElementById('lbl-ry').textContent = '0°';
+  document.getElementById('lbl-rz').textContent = '0°';
+  applyRotation();
+}
+
+// ── Sistema Particelle (modalità standard) ─────────────────────────────────
+function createParticleSystem() {
+  particleCount = parseInt(document.getElementById('sl-density').value);
+  const N = particleCount;
+  particlePositions  = new Float32Array(N * 3);
+  particleVelocities = new Float32Array(N * 3);
+  particleColors     = new Float32Array(N * 3);
+
+  for (let i = 0; i < N; i++) resetParticle(i, true);
+
+  pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+  pGeo.setAttribute('color',    new THREE.BufferAttribute(particleColors,    3));
+
+  pMat = new THREE.PointsMaterial({
+    size: 0.06, vertexColors: true,
+    transparent: true, opacity: 0.85,
+    sizeAttenuation: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  particleSystem = new THREE.Points(pGeo, pMat);
+  scene.add(particleSystem);
+  document.getElementById('dv-parts').textContent = N;
+}
+
+function resetParticle(i, randomZ = false) {
+  const x = -TUNNEL_W / 2 + 0.1;
+  const y = (Math.random() - 0.5) * (TUNNEL_H - 0.5);
+  const z = (Math.random() - 0.5) * (TUNNEL_D - 0.5);
+
+  particlePositions[i * 3]     = randomZ ? (Math.random() - 0.5) * TUNNEL_W : x;
+  particlePositions[i * 3 + 1] = y;
+  particlePositions[i * 3 + 2] = z;
+
+  const spd = windSpeed * 0.04;
+  particleVelocities[i * 3]     = spd * (0.9 + Math.random() * 0.2);
+  particleVelocities[i * 3 + 1] = (Math.random() - 0.5) * turbulence * spd;
+  particleVelocities[i * 3 + 2] = (Math.random() - 0.5) * turbulence * spd;
+
+  setParticleColor(i, 0.3 + Math.random() * 0.4);
+}
+
+function setParticleColor(i, t) {
+  if (vizMode === 'pressure') {
+    particleColors[i * 3]     = t;
+    particleColors[i * 3 + 1] = Math.max(0, 0.5 - t);
+    particleColors[i * 3 + 2] = 1 - t;
+  } else {
+    particleColors[i * 3]     = 0;
+    particleColors[i * 3 + 1] = 0.4 + t * 0.6;
+    particleColors[i * 3 + 2] = 1 - t * 0.7;
+  }
+}
+
+// ── Inizializzazione Smoke streams ─────────────────────────────────────────
+/*
+   Ogni filamento di fumo è una sequenza di SMOKE_SEG punti.
+   La "testa" avanza secondo fisica + collisioni.
+   Il corpo è la storia delle posizioni precedenti (ring buffer).
+   I segmenti vengono disegnati come LineSegments con colore sfumato
+   bianco-grigio sempre più trasparente verso la coda.
+*/
+function initSmokeStreams() {
+  // Ripulisci vecchio sistema fumo
+  destroySmokeSystem();
+
+  const NS = SMOKE_STREAMS;
+  const NP = SMOKE_SEG;
+
+  smokeHeads      = new Float32Array(NS * 3);
+  smokeVelocities = new Float32Array(NS * 3);
+  smokeHistory    = [];
+  smokeHistoryIdx = new Int32Array(NS);
+
+  for (let s = 0; s < NS; s++) {
+    smokeHistory[s] = new Float32Array(NP * 3);
+    smokeHistoryIdx[s] = 0;
+
+    // Distribuisci le origini a una griglia nella parete sinistra (ingresso)
+    const col = s % 12;
+    const row = Math.floor(s / 12);
+    const totalRows = Math.ceil(NS / 12);
+
+    const y = -TUNNEL_H * 0.42 + row * (TUNNEL_H * 0.84) / Math.max(totalRows - 1, 1);
+    const z = -TUNNEL_D * 0.42 + col * (TUNNEL_D * 0.84) / 11;
+    const x = -TUNNEL_W / 2 + 0.05;
+
+    smokeHeads[s * 3]     = x;
+    smokeHeads[s * 3 + 1] = y;
+    smokeHeads[s * 3 + 2] = z;
+
+    const spd = windSpeed * 0.04;
+    smokeVelocities[s * 3]     = spd;
+    smokeVelocities[s * 3 + 1] = (Math.random() - 0.5) * turbulence * spd * 0.3;
+    smokeVelocities[s * 3 + 2] = (Math.random() - 0.5) * turbulence * spd * 0.3;
+
+    // Inizializza storia sulla posizione di origine
+    for (let p = 0; p < NP; p++) {
+      smokeHistory[s][p * 3]     = x;
+      smokeHistory[s][p * 3 + 1] = y;
+      smokeHistory[s][p * 3 + 2] = z;
+    }
+  }
+
+  // Crea geometria LineSegments: per ogni stream, NP-1 segmenti = (NP-1)*2 vertices
+  // Totale: NS * (NP-1) * 2 vertices
+  const totalVerts = NS * (NP - 1) * 2;
+  smokePositions   = new Float32Array(totalVerts * 3);
+  smokeColors      = new Float32Array(totalVerts * 3);
+
+  const sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute('position', new THREE.BufferAttribute(smokePositions, 3));
+  sGeo.setAttribute('color',    new THREE.BufferAttribute(smokeColors,    3));
+
+  const sMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 1.0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  smokeSystem = new THREE.LineSegments(sGeo, sMat);
+  scene.add(smokeSystem);
+  smokeActive = true;
+
+  document.getElementById('dv-parts').textContent = NS;
+}
+
+function destroySmokeSystem() {
+  if (smokeSystem) {
+    scene.remove(smokeSystem);
+    smokeSystem.geometry.dispose();
+    smokeSystem.material.dispose();
+    smokeSystem = null;
+  }
+  smokeActive = false;
+}
+
+// Aggiorna i filamenti di fumo ogni frame
+function updateSmoke(dt) {
+  if (!smokeSystem || !smokeActive) return;
+
+  const NS   = SMOKE_STREAMS;
+  const NP   = SMOKE_SEG;
+  const spd  = windSpeed * 0.04;
+  const hasMesh = !!stlBVH;
+
+  let mxMin, mxMax, myMin, myMax, mzMin, mzMax;
+  if (hasMesh && stlBox) {
+    const PAD = 0.4;
+    mxMin = stlBox.min.x - PAD; mxMax = stlBox.max.x + PAD;
+    myMin = stlBox.min.y - PAD; myMax = stlBox.max.y + PAD;
+    mzMin = stlBox.min.z - PAD; mzMax = stlBox.max.z + PAD;
+  }
+
+  const _ro  = new THREE.Vector3();
+  const _rd  = new THREE.Vector3();
+
+  for (let s = 0; s < NS; s++) {
+    const sx = s * 3, sy = sx + 1, sz = sx + 2;
+
+    let px = smokeHeads[sx], py = smokeHeads[sy], pz = smokeHeads[sz];
+    let vx = smokeVelocities[sx], vy = smokeVelocities[sy], vz = smokeVelocities[sz];
+
+    // Nuova posizione tentativa
+    let nx = px + vx * dt * 60;
+    let ny = py + vy * dt * 60;
+    let nz = pz + vz * dt * 60;
+
+    // ── Collisione mesh ────────────────────────────────────────────────────
+    if (hasMesh) {
+      const inBox = (nx >= mxMin && nx <= mxMax &&
+                     ny >= myMin && ny <= myMax &&
+                     nz >= mzMin && nz <= mzMax);
+      if (inBox) {
+        _ro.set(px, py, pz);
+        _rd.set(nx - px, ny - py, nz - pz);
+        const len = _rd.length();
+        if (len > 0.0001) {
+          _rd.divideScalar(len);
+          raycaster.set(_ro, _rd);
+          raycaster.far = len + 0.08;
+          raycaster.near = 0;
+          const hits = raycaster.intersectObject(stlBVH, false);
+          if (hits.length > 0) {
+            const hit  = hits[0];
+            const norm = hit.face ? hit.face.normal.clone() : new THREE.Vector3(1, 0, 0);
+            norm.transformDirection(stlBVH.matrixWorld);
+
+            // Riflessione + forte deviazione tangenziale (simula il fumo che scorre attorno)
+            const dot = vx * norm.x + vy * norm.y + vz * norm.z;
+            const rvx = vx - 2 * dot * norm.x;
+            const rvy = vy - 2 * dot * norm.y;
+            const rvz = vz - 2 * dot * norm.z;
+
+            // Il fumo perde poca energia sul rimbalzo (scivola attorno) 
+            const slip = 0.65;
+            const turb = turbulence * spd * 1.5;
+            smokeVelocities[sx] = rvx * slip + (Math.random() - 0.5) * turb;
+            smokeVelocities[sy] = rvy * slip + (Math.random() - 0.5) * turb;
+            smokeVelocities[sz] = rvz * slip + (Math.random() - 0.5) * turb;
+
+            // Posiziona la testa appena fuori dalla superficie
+            nx = hit.point.x + norm.x * 0.04;
+            ny = hit.point.y + norm.y * 0.04;
+            nz = hit.point.z + norm.z * 0.04;
+          }
+        }
+      }
+    }
+
+    // Turbolenza ambientale continua (più morbida per il fumo)
+    smokeVelocities[sx] += (Math.random() - 0.5) * turbulence * 0.0015 * spd;
+    smokeVelocities[sy] += (Math.random() - 0.5) * turbulence * 0.0015 * spd;
+    smokeVelocities[sz] += (Math.random() - 0.5) * turbulence * 0.0015 * spd;
+
+    // Ritorno verso vento nominale (graduale)
+    smokeVelocities[sx] += (spd - smokeVelocities[sx]) * 0.012;
+
+    // Leggera galleggiabilità (fumo tende a salire leggermente)
+    smokeVelocities[sy] += 0.0003 * spd;
+
+    // Aggiorna posizione testa
+    smokeHeads[sx] = nx;
+    smokeHeads[sy] = ny;
+    smokeHeads[sz] = nz;
+
+    // Wrap: se uscita dalla cabina → riporta all'ingresso
+    if (nx > TUNNEL_W / 2 + 0.5 ||
+        Math.abs(ny) > TUNNEL_H / 2 + 0.5 ||
+        Math.abs(nz) > TUNNEL_D / 2 + 0.5 ||
+        nx < -TUNNEL_W / 2 - 0.5) {
+      // Rigenera sulla griglia originale
+      const col = s % 12;
+      const row = Math.floor(s / 12);
+      const totalRows = Math.ceil(NS / 12);
+      const y0 = -TUNNEL_H * 0.42 + row * (TUNNEL_H * 0.84) / Math.max(totalRows - 1, 1);
+      const z0 = -TUNNEL_D * 0.42 + col * (TUNNEL_D * 0.84) / 11;
+      smokeHeads[sx] = -TUNNEL_W / 2 + 0.05;
+      smokeHeads[sy] = y0;
+      smokeHeads[sz] = z0;
+      const spd2 = windSpeed * 0.04;
+      smokeVelocities[sx] = spd2;
+      smokeVelocities[sy] = (Math.random() - 0.5) * turbulence * spd2 * 0.3;
+      smokeVelocities[sz] = (Math.random() - 0.5) * turbulence * spd2 * 0.3;
+      // Reset storia
+      for (let p = 0; p < NP; p++) {
+        smokeHistory[s][p * 3]     = smokeHeads[sx];
+        smokeHistory[s][p * 3 + 1] = smokeHeads[sy];
+        smokeHistory[s][p * 3 + 2] = smokeHeads[sz];
+      }
+      smokeHistoryIdx[s] = 0;
+    }
+
+    // Aggiorna ring buffer storia
+    const hi = smokeHistoryIdx[s];
+    smokeHistory[s][hi * 3]     = smokeHeads[sx];
+    smokeHistory[s][hi * 3 + 1] = smokeHeads[sy];
+    smokeHistory[s][hi * 3 + 2] = smokeHeads[sz];
+    smokeHistoryIdx[s] = (hi + 1) % NP;
+  }
+
+  // ── Ricostruisci geometria LineSegments ────────────────────────────────────
+  // Per ogni stream: segmenti da punto[0] a punto[NP-1] (in ordine cronologico)
+  let vi = 0; // indice vertex
+  for (let s = 0; s < NS; s++) {
+    const NP1 = NP - 1;
+    const startIdx = smokeHistoryIdx[s]; // prossimo slot = più vecchio
+
+    for (let p = 0; p < NP1; p++) {
+      // Punto A (più vecchio verso coda)
+      const ia = ((startIdx + p)     % NP) * 3;
+      // Punto B (più recente verso testa)
+      const ib = ((startIdx + p + 1) % NP) * 3;
+
+      smokePositions[vi * 3]     = smokeHistory[s][ia];
+      smokePositions[vi * 3 + 1] = smokeHistory[s][ia + 1];
+      smokePositions[vi * 3 + 2] = smokeHistory[s][ia + 2];
+
+      smokePositions[(vi+1) * 3]     = smokeHistory[s][ib];
+      smokePositions[(vi+1) * 3 + 1] = smokeHistory[s][ib + 1];
+      smokePositions[(vi+1) * 3 + 2] = smokeHistory[s][ib + 2];
+
+      // Colore: bianco/grigio chiaro con alpha che diminuisce verso la coda
+      // t=0 → coda (trasparente), t=1 → testa (opaco)
+      const t   = (p + 1) / NP1;
+      const grey = 0.65 + t * 0.35; // da 0.65 a 1.0
+      const alpha = t * 0.55;         // da 0 a 0.55
+
+      // Punto A (coda) più trasparente
+      const tA = p / NP1;
+      const greyA = 0.65 + tA * 0.35;
+      const alphaA = tA * 0.55;
+
+      smokeColors[vi * 3]     = greyA;
+      smokeColors[vi * 3 + 1] = greyA;
+      smokeColors[vi * 3 + 2] = greyA + 0.1; // lieve tinta azzurra
+
+      smokeColors[(vi+1) * 3]     = grey;
+      smokeColors[(vi+1) * 3 + 1] = grey;
+      smokeColors[(vi+1) * 3 + 2] = grey + 0.1;
+
+      vi += 2;
+    }
+  }
+
+  smokeSystem.geometry.attributes.position.needsUpdate = true;
+  smokeSystem.geometry.attributes.color.needsUpdate    = true;
+}
+
+// ── Aggiornamento particelle standard ────────────────────────────────────────
+const _rayDir  = new THREE.Vector3();
+const _rayOri  = new THREE.Vector3();
+const _vel2    = new THREE.Vector3();
+
+function updateParticles(dt) {
+  if (!particleSystem || !windActive) return;
+
+  const N   = particleCount;
+  const pos = particlePositions;
+  const vel = particleVelocities;
+  const col = particleColors;
+  const spd = windSpeed * 0.04;
+  const hasMesh = !!stlBVH;
+
+  let mxMin, mxMax, myMin, myMax, mzMin, mzMax;
+  if (hasMesh && stlBox) {
+    const PAD = 0.3;
+    mxMin = stlBox.min.x - PAD; mxMax = stlBox.max.x + PAD;
+    myMin = stlBox.min.y - PAD; myMax = stlBox.max.y + PAD;
+    mzMin = stlBox.min.z - PAD; mzMax = stlBox.max.z + PAD;
+  }
+
+  for (let i = 0; i < N; i++) {
+    const ix = i * 3, iy = ix + 1, iz = ix + 2;
+    const px = pos[ix], py = pos[iy], pz = pos[iz];
+    const vx = vel[ix], vy = vel[iy], vz = vel[iz];
+
+    let nx = px + vx * dt * 60;
+    let ny = py + vy * dt * 60;
+    let nz = pz + vz * dt * 60;
+
+    if (hasMesh) {
+      const inBox = (nx >= mxMin && nx <= mxMax &&
+                     ny >= myMin && ny <= myMax &&
+                     nz >= mzMin && nz <= mzMax);
+      if (inBox) {
+        _rayOri.set(px, py, pz);
+        _rayDir.set(nx - px, ny - py, nz - pz);
+        const len = _rayDir.length();
+        if (len > 0.0001) {
+          _rayDir.divideScalar(len);
+          raycaster.set(_rayOri, _rayDir);
+          raycaster.far = len + 0.05;
+          raycaster.near = 0;
+          const hits = raycaster.intersectObject(stlBVH, false);
+          if (hits.length > 0) {
+            const hit  = hits[0];
+            const norm = hit.face ? hit.face.normal.clone() : new THREE.Vector3(1, 0, 0);
+            norm.transformDirection(stlBVH.matrixWorld);
+
+            nx = hit.point.x + norm.x * 0.05;
+            ny = hit.point.y + norm.y * 0.05;
+            nz = hit.point.z + norm.z * 0.05;
+
+            const dot  = vx * norm.x + vy * norm.y + vz * norm.z;
+            const bounce = 0.4;
+            const turb   = turbulence * spd;
+            vel[ix] = (vx - 2 * dot * norm.x) * bounce + (Math.random() - 0.5) * turb;
+            vel[iy] = (vy - 2 * dot * norm.y) * bounce + (Math.random() - 0.5) * turb;
+            vel[iz] = (vz - 2 * dot * norm.z) * bounce + (Math.random() - 0.5) * turb;
+
+            if (vizMode === 'pressure') {
+              col[ix] = 0.9; col[iy] = 0.2; col[iz] = 0.1;
+            } else {
+              col[ix] = 0.2; col[iy] = 0.9; col[iz] = 0.3;
+            }
+          } else {
+            const tSpeed = Math.min(1, Math.sqrt(vx*vx + vy*vy + vz*vz) / (spd * 1.2));
+            setParticleColor(i, tSpeed);
+          }
+        }
+      } else {
+        const tSpeed = Math.min(1, Math.sqrt(vx*vx + vy*vy + vz*vz) / (spd * 1.2));
+        setParticleColor(i, tSpeed);
+      }
+    }
+
+    vel[ix] += (Math.random() - 0.5) * turbulence * 0.002 * spd;
+    vel[iy] += (Math.random() - 0.5) * turbulence * 0.002 * spd;
+    vel[iz] += (Math.random() - 0.5) * turbulence * 0.002 * spd;
+    vel[ix] += (spd - vel[ix]) * 0.01;
+
+    pos[ix] = nx; pos[iy] = ny; pos[iz] = nz;
+
+    if (nx > TUNNEL_W / 2 + 0.5 ||
+        Math.abs(ny) > TUNNEL_H / 2 + 0.5 ||
+        Math.abs(nz) > TUNNEL_D / 2 + 0.5 ||
+        nx < -TUNNEL_W / 2 - 0.5) {
+      resetParticle(i, false);
+    }
+  }
+
+  pGeo.attributes.position.needsUpdate = true;
+  pGeo.attributes.color.needsUpdate    = true;
+}
+
+// ── Streamlines ────────────────────────────────────────────────────────────
+function rebuildStreamLines() {
+  if (streamLines) { scene.remove(streamLines); streamLines.geometry.dispose(); streamLines.material.dispose(); streamLines = null; }
+  if (!windActive || vizMode !== 'streamlines') return;
+
+  const N = particleCount;
+  const pts = [];
+  for (let i = 0; i < N; i += 3) {
+    const ix = i * 3;
+    const x = particlePositions[ix], y = particlePositions[ix+1], z = particlePositions[ix+2];
+    const vx = particleVelocities[ix] * 8, vy = particleVelocities[ix+1] * 8, vz = particleVelocities[ix+2] * 8;
+    pts.push(new THREE.Vector3(x, y, z));
+    pts.push(new THREE.Vector3(x - vx, y - vy, z - vz));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: 0x00aaff, transparent: true, opacity: 0.35 });
+  streamLines = new THREE.LineSegments(geo, mat);
+  scene.add(streamLines);
+}
+
+// ── Gestione sistema visualizzazione ──────────────────────────────────────
+function updateParticleSystem() {
+  // Distruggi tutti i sistemi
+  if (particleSystem) { scene.remove(particleSystem); pGeo.dispose(); pMat.dispose(); particleSystem = null; }
+  if (streamLines)    { scene.remove(streamLines); streamLines = null; }
+  destroySmokeSystem();
+
+  if (!windActive) return;
+
+  if (vizMode === 'smoke') {
+    initSmokeStreams();
+  } else {
+    createParticleSystem();
+  }
+}
+
+// ── Calcolo dati aerodinamici ─────────────────────────────────────────────
+function updateAeroData() {
+  const v   = windSpeed;
+  const rho = 1.225;
+
+  let cd = 0.8;
+  if (stlBox) {
+    const s = new THREE.Vector3();
+    stlBox.getSize(s);
+    const ratio = s.x / Math.max(s.y, s.z);
+    if (ratio < 0.5)      cd = 1.1;
+    else if (ratio < 1.0) cd = 0.8;
+    else if (ratio < 2.0) cd = 0.5;
+    else if (ratio < 4.0) cd = 0.3;
+    else                  cd = 0.15;
+  }
+
+  const drag = 0.5 * rho * v * v * cd * frontalArea;
+
+  document.getElementById('dv-speed').textContent = v.toFixed(1);
+  document.getElementById('dv-cd').textContent    = cd.toFixed(2);
+  document.getElementById('dv-drag').textContent  = stlMesh ? drag.toFixed(2) : '—';
+  document.getElementById('dv-area').textContent  = stlMesh ? frontalArea.toFixed(3) : '—';
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────
+function setStatus(type, msg) {
+  const led = document.getElementById('sim-led');
+  const txt = document.getElementById('sim-status');
+  led.className = 'led' + (type === 'active' ? ' active' : type === 'warn' ? ' warn' : '');
+  txt.textContent = msg;
+}
+
+function toggleWind() {
+  windActive = !windActive;
+  const btn = document.getElementById('btn-wind');
+  btn.textContent = windActive ? '⏵ VENTO' : '⏸ VENTO';
+  btn.classList.toggle('active', windActive);
+  if (windActive) {
+    updateParticleSystem();
+  } else {
+    if (particleSystem) { scene.remove(particleSystem); pGeo.dispose(); pMat.dispose(); particleSystem = null; }
+    if (streamLines)    { scene.remove(streamLines); streamLines = null; }
+    destroySmokeSystem();
+  }
+  setStatus(windActive ? 'active' : '', windActive ? 'SIMULAZIONE ATTIVA' : 'VENTO SPENTO');
+}
+
+function resetScene() {
+  if (stlMesh) { scene.remove(stlMesh); stlMesh.geometry.dispose(); stlMesh.material.dispose(); stlMesh = null; }
+  if (stlBVH)  { scene.remove(stlBVH);  stlBVH.geometry.dispose();  stlBVH.material.dispose();  stlBVH  = null; }
+  stlBox = null; frontalArea = 0;
+  document.getElementById('file-name').textContent = 'nessun file selezionato';
+  document.getElementById('file-name').classList.remove('loaded');
+  document.getElementById('overlay').style.display = '';
+  document.getElementById('dv-cd').textContent   = '—';
+  document.getElementById('dv-drag').textContent = '—';
+  document.getElementById('dv-area').textContent = '—';
+  setStatus('', 'ATTESA MODELLO STL');
+  updateParticleSystem();
+}
+
+// ── Event Listeners ────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', function (e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  setStatus('warn', 'CARICAMENTO IN CORSO...');
+  document.getElementById('file-name').textContent = file.name;
+  document.getElementById('file-name').classList.add('loaded');
+  const reader = new FileReader();
+  reader.onload = (ev) => loadSTL(ev.target.result);
+  reader.readAsArrayBuffer(file);
+});
+
+document.getElementById('sl-speed').addEventListener('input', function () {
+  windSpeed = parseFloat(this.value);
+  document.getElementById('lbl-speed').textContent = windSpeed;
+  updateAeroData();
+});
+
+document.getElementById('sl-density').addEventListener('input', function () {
+  particleCount = parseInt(this.value);
+  document.getElementById('lbl-density').textContent = particleCount;
+  updateParticleSystem();
+});
+
+document.getElementById('sl-turb').addEventListener('input', function () {
+  turbulence = parseFloat(this.value) / 100;
+  document.getElementById('lbl-turb').textContent = turbulence.toFixed(2);
+});
+
+document.getElementById('sel-mode').addEventListener('change', function () {
+  vizMode = this.value;
+  if (particleSystem && vizMode !== 'smoke') {
+    pMat.size    = vizMode === 'streamlines' ? 0.04 : 0.06;
+    pMat.opacity = vizMode === 'streamlines' ? 0.5  : 0.85;
+  }
+  updateParticleSystem();
+});
+
+// ── Slider rotazione modello ───────────────────────────────────────────────
+document.getElementById('sl-rx').addEventListener('input', function () {
+  rotX = parseFloat(this.value);
+  document.getElementById('lbl-rx').textContent = rotX + '°';
+  applyRotation();
+});
+document.getElementById('sl-ry').addEventListener('input', function () {
+  rotY = parseFloat(this.value);
+  document.getElementById('lbl-ry').textContent = rotY + '°';
+  applyRotation();
+});
+document.getElementById('sl-rz').addEventListener('input', function () {
+  rotZ = parseFloat(this.value);
+  document.getElementById('lbl-rz').textContent = rotZ + '°';
+  applyRotation();
+});
+
+// ── Loop animazione ────────────────────────────────────────────────────────
+let lastTime = 0;
+function animate(now) {
+  animId = requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  controls.update();
+
+  if (windActive) {
+    if (vizMode === 'smoke') {
+      updateSmoke(dt);
+    } else {
+      updateParticles(dt);
+      if (vizMode === 'streamlines') {
+        frameCount++;
+        if (frameCount % 6 === 0) rebuildStreamLines();
+      } else if (streamLines) {
+        scene.remove(streamLines); streamLines = null;
+      }
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ── Avvio ──────────────────────────────────────────────────────────────────
+(function main() {
+  initThree();
+  buildTunnel();
+  updateParticleSystem();
+  setStatus('', 'ATTESA MODELLO STL');
+  animate(0);
+})();
+</script>
+</body>
+</html>
